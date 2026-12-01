@@ -1049,3 +1049,20 @@ status, Muse Link text + image, OTA, reboot.
   plan status lines corrected to implemented; upgrade ledger
   closed with the repo-stays-private decision; build-repo
   BUILD_LOG synced to this log. Docs commit 65bbdbd on main.
+
+## Run #50 — relay serial channel (2026-12-01)
+- Branch feat/relay-serial (745c987): mux accepts channel type
+  0x02 (serial); board serial task pumps UART1 reads and forwards
+  RX bytes via the new second RX tap slot (TF logging unaffected),
+  channel data writes via serial_write; bridge exposes the
+  channel on TCP 3335 (--serial-port). Build 46614451753,
+  version 1.0.2-beta.745c987, OTA applied.
+- Board test: STM32 heartbeat lines received on the VM TCP
+  socket; VM-sent line echoed back by the target ("RX[15]: ...")
+  and recorded as a TF tx record; serial reconnect cycles clean;
+  GDB attach regression passed on the same build. One session
+  reset (bridge "connection reset by peer") occurred once during
+  the first disconnect test and did not reproduce in three
+  subsequent connect/disconnect cycles; cause unpinned.
+- Host suite: e2e serial echo added; e2e ports moved off the
+  production bridge ports (3337/3338). Merged to main 15e9061.
