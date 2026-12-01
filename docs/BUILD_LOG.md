@@ -972,3 +972,80 @@ status, Muse Link text + image, OTA, reboot.
   alert. Session-deferral covered by host probe only.
 - Restored: heartbeat firmware, watchdog disabled, filter back
   to #error,#warning post 1000 pre 0.
+
+## T0 tunnel outbound TCP test — FAILED (2026-12-01)
+
+- Test build 1.0.2-beta.9008ac4 (branch test/tunnel-dial):
+  `tunnel.dial` binds 10.42.0.1 and dials through the Link
+  tunnel netif. Dialled 10.42.0.2:3333 and 198.19.0.2:3333:
+  both EHOSTUNREACH after ~18 s, tunnel TX active, VM
+  listener saw nothing. The VM-side tunnel endpoint does
+  not route board-originated TCP to VM listeners.
+- Verdict: relay-production spec §7.0 T0 fail; Cloudflare
+  relay design stands. Board restored to main f4fab93 by
+  OTA, health verified (heap_free_internal 81239).
+
+## Run #48 — production relay: Noise KK + channel mux + OTA lock (2026-12-01)
+- Branch feat/relay-production merged to main c32923e; board
+  acceptance build 46605146223, version 1.0.2-beta.26c5d36
+  (build 46604533749 compiled but its Pages publish failed on
+  artifact metadata; a fresh run was used, per the no-rerun rule).
+- Design: lazy WSS to a Cloudflare Worker + Durable Object
+  (namespace = truncated SHA-256 of board pubkey), Noise KK
+  (both statics pre-configured, epoch-bound prologue),
+  first-wins admission (4409) + Link-delivered session tokens,
+  2-byte channel mux (channel 1 = RSP; serial/TF-log reserved),
+  8 KB credit flow control, idle = no open channels, OTA_LOCK
+  close-then-download. Commands relay.config / relay.session;
+  Geek Config gained a relay section. No endpoint or secret is
+  compiled in; relay-worker/ ships as the deploy template.
+- Board acceptance: full GDB session over the production relay
+  (attach, registers, stepi, HAL_UART_Transmit breakpoint,
+  continue, bt, detach); 6/6 rapid reattaches at 6.3-7.1 s;
+  config/reset during a session rejected; duplicate open busy,
+  same-id open idempotent; wrong peer key fails the handshake
+  closed; second bridge rejected 4409; idle teardown verified
+  at 60 s (accelerated); OTA with a session open succeeded via
+  OTA_LOCK; h1=i2c refuses channel 1; orphan halt preserved
+  across a board reboot (PC/registers identical, no
+  auto-resume); handshake largest internal block 31744,
+  internal heap ~80.7 KB idle, ~65 KB in session, back to
+  ~79 KB after close over repeated cycles.
+- Bugs found on board and fixed: NVS config keys over 15 chars
+  never persisted (10fae18); WS receiver discarded partial
+  frames across its deadline (10fae18); relay/RSP task stack
+  overflow rebooted the board on first GDB packet (4b7ddd3,
+  RTC breadcrumbs retained); two RSP serve loops raced on
+  channel reopen (040dcfb); stale-generation replies reached
+  the next GDB (6b45445 board, ee1f68e bridge drain).
+- Deferred (spec basis recorded): 200-cycle heap-guard
+  threshold finalisation (guard logs; the >=20 KB largest-
+  block criterion is met at 31744); Link-reconnect x50 and
+  OTA x20 soak counts (subset cycles run); relay-connect
+  racing OTA refusal is code- and host-test-verified, with
+  close-then-download board-verified.
+- Host tests: affected relay suites green; full suite
+  (741 tests excl. avatar) 6 failures / 12 errors, all
+  pre-existing or environmental (verified byte_counters and
+  link_log_tags fail identically on main; cJSON/FreeInk
+  absences per AGENTS.md).
+
+## Run #49 — main merge build + documentation alignment (2026-12-01)
+- feat/relay-production fast-forward merged to main c32923e and
+  pushed. Main build 46608152095 succeeded; manifest verified
+  1.0.2-beta.c32923e (app 1,970,176 B); OTA applied; board
+  healthy (idle internal heap 80,755, PSRAM free 740,136);
+  relay pairing persisted across the OTA; GDB attach re-verified
+  on the main build (pc in Template_Main, clean detach).
+- Documentation alignment pass: README gained the relay
+  highlight, diagram path, and `relay.config`/`relay.session`
+  command section; AGENTS.md gained the production-relay section
+  (NVS key-length rule, OTA_LOCK, stack/generation lessons,
+  Worker deploy route), the current test baseline (741 tests
+  excl. avatar, 6F/12E named pre-existing), the git-push +
+  readback-diff workflow, and the current app size; relay
+  spec/plan and the older watchdog/screenshot/feature-config
+  plans carry implemented status with boxes ticked; TF design/
+  plan status lines corrected to implemented; upgrade ledger
+  closed with the repo-stays-private decision; build-repo
+  BUILD_LOG synced to this log. Docs commit 65bbdbd on main.
