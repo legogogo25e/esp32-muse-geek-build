@@ -1087,3 +1087,29 @@ status, Muse Link text + image, OTA, reboot.
   fine but Pages publish hit the artifact-metadata fault);
   OTA applied, health ok (internal heap 80,751), serial echo
   re-verified on the main build, session closed.
+
+## Run #52 — relay bandwidth v2 (2026-12-02)
+- HELLO-negotiated mux v2 (ch0 `GH2` frame): ch2 window 49152
+  both directions at baud >=460800 (16384 below), ch1 8192,
+  batched grants (ch1 1024 B/5 ms, ch2 4096 B/10 ms), 64 KiB
+  PSRAM serial rings, TX queue drained bounded by UART free
+  space. HELLO fallback deadline 2000 ms (real path measured
+  533 ms). Window raised 32768 -> 49152 after board measurement
+  (credit cycle ~540 ms capped 32 KiB at ~60 KB/s).
+- Board acceptance (3 Mbaud fixtures): board->VM 112.6 KiB/s,
+  VM->board 76.8 KiB/s (criterion >=65 each); bidirectional
+  simultaneous ~46 KiB/s each; board RX ring dropped 0;
+  GDB attach/stepi/detach pass; v1 bridge vs v2 board echo
+  exact at v1 rates; OTA during active transfer pass
+  (OTA_LOCK closes session, board returns, echo re-verified).
+- ch1 latency under ch2 load: baseline p50/p99 348.5/555.5 ms,
+  loaded 429.3/853.9 ms after burst pacing (board 4 frames/iter,
+  bridge 8/pass). Spec criterion p99 <= baseline+20 ms NOT met;
+  path jitter alone exceeds it. Pending user decision.
+- 100-cycle test found a per-session PSRAM leak (12292 B/cycle,
+  SPIRAM task stack not reclaimed): relay tasks, session struct
+  and rings now persist across sessions. Re-run: 100 cycles,
+  heap_largest_block 31744 throughout, PSRAM stable 596764.
+- Merged to main 4e61e80 (fast-forward from
+  feat/relay-bandwidth-v2). STM32 restored to heartbeat build,
+  board serial back to 115200.
