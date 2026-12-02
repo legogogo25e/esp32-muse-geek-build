@@ -1120,3 +1120,7 @@ status, Muse Link text + image, OTA, reboot.
   client-socket TCP_NODELAY and drained-byte grant accounting
   landed; WebSocket TCP_NODELAY and 2048 B ch2 payloads not
   implemented). Stage C not implemented.
+- Follow-up (2026-12-02): bridge WebSocket transport now sets
+  TCP_NODELAY. Retest at 3 Mbaud: board->VM 138.7 KiB/s (was
+  112.6), VM->board 76.9 KiB/s (was 76.8). Remaining Stage B
+  item: 2048 B ch2 payloads.
