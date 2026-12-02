@@ -5,12 +5,11 @@ Firmware for the Waveshare ESP32-S3-GEEK (ESP32-S3R2, 16 MB flash,
 (private); this repo publishes the firmware + Pages flasher. ESP-IDF
 v6.0.3 only. Flash: dio/80m/keep; all 5 files, app at 0x20000.
 
-Current status (2026-11-26): latest run #41, version
-`1.0.2-beta.1a0895e`, running on the board in avatar animation mode;
-remote updates go through `geek.ota` (upstream removed the standard
-`device.ota` Link command). Since run #41, the Geek Config Space
-gained GIF upload conversion (`tools/gif_to_ganim.py` on the VM) —
-no firmware change, so no new run.
+Current status (2026-12-02): latest run #54, staged release
+`1.0.2` running on the board; remote updates go through `geek.ota`
+(upstream removed the standard `device.ota` Link command). The
+Geek Config Space source is mirrored in the source repo under
+`geek-config/`.
 The table below covers the early runs (#2–#23); later runs are the
 dated sections further down.
 
@@ -1124,3 +1123,49 @@ status, Muse Link text + image, OTA, reboot.
   TCP_NODELAY. Retest at 3 Mbaud: board->VM 138.7 KiB/s (was
   112.6), VM->board 76.9 KiB/s (was 76.8). Remaining Stage B
   item: 2048 B ch2 payloads.
+
+## Run #53 — serial.stats RX counter (2026-12-02)
+- New read-only command `serial.stats`: cumulative UART byte
+  counters since boot (rx_bytes_total = read + buffered,
+  rx_bytes_read, rx_bytes_buffered, tx_bytes_total) plus the
+  current config. Consumes nothing, flushes nothing. Purpose:
+  ground truth for RX activity — while the TF logger pump runs,
+  a manual serial.read can return 0 on a live link because the
+  pump already drained the ring (misjudged once on 2026-12-02
+  against a BMS board printing `BMS get value` at 115200).
+- Build run 46856800773, upstream 52cc63f, version
+  1.0.2-beta.52cc63f. OTA applied; board verification on the
+  BMS board: rx_bytes_total 190 -> 266 over 5 s at 115200 8N1.
+
+## Run #54 — staged release 1.0.2 (2026-12-02)
+
+Promotes the 1.0.2-beta line to the fixed release `1.0.2`
+(upstream a5ddaa7). Changes since 1.0.1:
+
+- `display.screenshot`: PSRAM shadow framebuffer served as RLE
+  chunks (run #38).
+- Avatar sync: `display.animation` mode `avatar` follows the
+  paired Muse's avatar image (run #40).
+- TF serial logger: segmented JSON Lines logs on the TF card
+  with prefix filter, TX records, and an anomaly watchdog
+  (trigger-line and silence alerts, optional SWD auto-reset)
+  (runs #42–#47).
+- Production relay: lazy WSS to a Cloudflare Worker with Noise
+  KK end-to-end encryption; channel 1 GDB RSP, channel 2 UART1
+  serial stream; bandwidth v2 windows (board->VM 138.7 KiB/s,
+  VM->board 76.9 KiB/s at 3 Mbaud) (runs #48–#52).
+- `serial.stats` cumulative RX/TX counters plus active RX path
+  reporting (`rx_paths`, `relay_session`) (run #53 and
+  follow-up 3e0aa15).
+- Command description review: all 62 Link command descriptions
+  aligned with current behaviour (serial.read consumptive-read
+  caveat, serial.config flush-on-query, relay channel 2,
+  log.sync semantics, register print cap raised to 32768)
+  (a5ddaa7).
+
+- Build run 46891022809; manifest verified: `project_version`
+  `1.0.2`, upstream `a5ddaa7ab707…`, app 1,970,176 B, SHA-256
+  7424c8529e1e….
+- Board acceptance: PASSED (2026-12-02). Staged 1.0.2 OTA
+  applied without force; `device.health` reports version
+  `1.0.2`, ok.
