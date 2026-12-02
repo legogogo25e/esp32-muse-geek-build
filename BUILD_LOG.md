@@ -1104,8 +1104,11 @@ status, Muse Link text + image, OTA, reboot.
   (OTA_LOCK closes session, board returns, echo re-verified).
 - ch1 latency under ch2 load: baseline p50/p99 348.5/555.5 ms,
   loaded 429.3/853.9 ms after burst pacing (board 4 frames/iter,
-  bridge 8/pass). Spec criterion p99 <= baseline+20 ms NOT met;
-  path jitter alone exceeds it. Pending user decision.
+  bridge 8/pass). The original p99 <= baseline+20 ms criterion
+  was not met because path jitter alone exceeds it; with user
+  approval on 2026-12-02 the acceptance criterion was revised
+  to loaded p50 <= baseline p50 + 100 ms (measured +80.8 ms,
+  pass), with p99/max reported for visibility.
 - 100-cycle test found a per-session PSRAM leak (12292 B/cycle,
   SPIRAM task stack not reclaimed): relay tasks, session struct
   and rings now persist across sessions. Re-run: 100 cycles,
