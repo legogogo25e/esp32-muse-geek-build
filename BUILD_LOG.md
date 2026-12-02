@@ -1116,3 +1116,7 @@ status, Muse Link text + image, OTA, reboot.
 - Merged to main 4e61e80 (fast-forward from
   feat/relay-bandwidth-v2). STM32 restored to heartbeat build,
   board serial back to 115200.
+- Stage accounting: Stage A complete. Stage B partial (bridge
+  client-socket TCP_NODELAY and drained-byte grant accounting
+  landed; WebSocket TCP_NODELAY and 2048 B ch2 payloads not
+  implemented). Stage C not implemented.
