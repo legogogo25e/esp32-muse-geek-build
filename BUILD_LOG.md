@@ -5,8 +5,8 @@ Firmware for the Waveshare ESP32-S3-GEEK (ESP32-S3R2, 16 MB flash,
 (private); this repo publishes the firmware + Pages flasher. ESP-IDF
 v6.0.3 only. Flash: dio/80m/keep; all 5 files, app at 0x20000.
 
-Current status (2026-12-02): latest run #54, staged release
-`1.0.2` running on the board; remote updates go through `geek.ota`
+Current status (2026-12-03): latest run #55, beta
+`1.0.3-beta.503d306` running on the board; remote updates go through `geek.ota`
 (upstream removed the standard `device.ota` Link command). The
 Geek Config Space source is mirrored in the source repo under
 `geek-config/`.
@@ -1169,3 +1169,37 @@ Promotes the 1.0.2-beta line to the fixed release `1.0.2`
 - Board acceptance: PASSED (2026-12-02). Staged 1.0.2 OTA
   applied without force; `device.health` reports version
   `1.0.2`, ok.
+
+## Run #55 — RTT Serial (2026-12-03)
+
+RTT Serial: a virtual debug console over SWD for STM32 targets
+with no usable UART. The Geek connects without halting the
+core, scans SRAM for a SEGGER-RTT-layout control block, and
+polls its ring buffers every 10 ms into 16 KiB PSRAM rings
+(drop-oldest with `dropped_bytes` counters). Commands
+`rtt.open/close/read/write/stats` (h1=swd only); while RTT is
+open it owns the SWD session — `swd.*`, `stm32.*` and relay
+RSP attach refuse. TF recording (spec §8.1): `rtt_text` (prefix
+filter + watchdog), `rtt_event` (embedded JSON object),
+`rtt_tx` records in the same segments; `log.status` gains
+`rtt_records`. A target-side RdOff mismatch (reset re-init)
+re-adopts the control block instead of copying stale ring
+bytes. Design: `docs/superpowers/specs/2026-12-03-rtt-serial-spec.md`;
+target library + heartbeat firmware in
+`~/workspace/stm32-bluepill/rtt/` (CB at 0x2000007c).
+
+- Build runs 47083296353 (d0a301f) and 47085050790 (503d306,
+  reset re-adopt fix); manifest verified: version
+  `1.0.3-beta.503d306`, app 1,970,176 B, SHA-256 94bb6579….
+- Board acceptance: PASSED (2026-12-03). CB found by scan;
+  heartbeat ~1001 ms period; `ping` -> `ping_echo` semantic
+  event; ownership gates refuse swd/stm32; flood copied
+  29,211 B with 12,827 dropped and lines intact; TF search
+  finds rtt_text/rtt_event/rtt_tx; down-channel `reset`
+  recovered with cb_resets=1 and clean seq restart. Target
+  restored to the PC13 heartbeat firmware afterwards.
+- Host tests: 797 ran; failures match the known baseline plus
+  two pre-existing test_geek_swd registration assertions (they
+  read noise_control.cpp, but registration lives in the
+  product-control extension). RSP host harnesses needed a
+  `geek_rtt_is_open` stub (tests/stub_swd.c).
